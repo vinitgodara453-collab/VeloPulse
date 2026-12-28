@@ -18,6 +18,7 @@ import {
 import type { Account, AppSettings, Chat, Message, WallpaperMode } from '../types';
 import { PLUS_MONTHLY_PRICE, PLUS_YEARLY_PRICE } from '../types';
 import { AVATAR_COLORS, WALLPAPER_OPTIONS, formatInr, getChatDisplay, sanitizeHandle } from '../store';
+import { COUNTRIES } from '../countries';
 import { Avatar } from './Avatar';
 
 interface ModalShellProps {
@@ -83,8 +84,11 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
 }) => {
   const [name, setName] = useState(initial?.name || '');
   const [username, setUsername] = useState(initial?.username || '');
+  const [countryCode, setCountryCode] = useState('IN');
+  const [countryQuery, setCountryQuery] = useState('');
+  const [showCountryPicker, setShowCountryPicker] = useState(false);
   const [phoneLabel, setPhoneLabel] = useState(
-    initial?.phoneLabel || `Workspace ID ${String(nextSlot).padStart(2, '0')}`,
+    initial?.phoneLabel || '',
   );
   const [bio, setBio] = useState(initial?.bio || '');
   const [color, setColor] = useState(
@@ -92,6 +96,18 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
   );
   const [avatarDataUrl, setAvatarDataUrl] = useState<string | undefined>(initial?.avatarDataUrl);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const selectedCountry =
+    COUNTRIES.find((c) => c.code === countryCode) || COUNTRIES[0];
+  const filteredCountries = COUNTRIES.filter((c) => {
+    const q = countryQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      c.name.toLowerCase().includes(q) ||
+      c.dial.includes(q) ||
+      c.code.toLowerCase().includes(q)
+    );
+  });
 
   const handlePhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -108,10 +124,16 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
     e.preventDefault();
     const finalName = name.trim() || `Account ${nextSlot}`;
     const finalHandle = sanitizeHandle(username || finalName);
+    const trimmedLabel = phoneLabel.trim();
+    const formattedLabel = trimmedLabel
+      ? trimmedLabel.startsWith(selectedCountry.flag) || trimmedLabel.startsWith('+')
+        ? trimmedLabel
+        : `${selectedCountry.flag} ${selectedCountry.dial} ${trimmedLabel}`
+      : `${selectedCountry.flag} ${selectedCountry.name} (${selectedCountry.dial})`;
     onSave({
       name: finalName,
       username: finalHandle,
-      phoneLabel: phoneLabel.trim() || `Workspace ID ${String(nextSlot).padStart(2, '0')}`,
+      phoneLabel: formattedLabel.slice(0, 60),
       bio: bio.trim(),
       color,
       avatarDataUrl,
@@ -180,16 +202,63 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
           />
         </label>
 
-        <label className="block space-y-1">
-          <span className="text-xs font-medium text-[var(--text-muted)]">Slot label</span>
-          <input
-            type="text"
-            value={phoneLabel}
-            onChange={(e) => setPhoneLabel(e.target.value)}
-            placeholder="e.g. Business Line 02"
-            className="w-full h-10 px-3 rounded-xl bg-[var(--bg-input)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
-          />
-        </label>
+        <div className="space-y-1.5 relative">
+          <span className="text-xs font-medium text-[var(--text-muted)]">
+            Country code & region label (safe tag · no OTP)
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setShowCountryPicker((v) => !v)}
+              className="h-10 px-3 rounded-xl bg-[var(--bg-input)] border border-[var(--border-line)] text-sm font-mono-num text-[var(--text-main)] flex items-center gap-1.5 shrink-0 hover:border-[var(--accent)] cursor-pointer"
+            >
+              <span>{selectedCountry.flag}</span>
+              <span>{selectedCountry.dial}</span>
+            </button>
+            <input
+              type="text"
+              value={phoneLabel}
+              onChange={(e) => setPhoneLabel(e.target.value)}
+              placeholder={`e.g. ${selectedCountry.name} Line ${String(nextSlot).padStart(2, '0')}`}
+              className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[var(--bg-input)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+            />
+          </div>
+          {showCountryPicker && (
+            <div className="mt-1.5 rounded-2xl border border-[var(--border-line)] bg-[var(--bg-surface)] p-2 space-y-2 shadow-xl">
+              <input
+                type="text"
+                value={countryQuery}
+                onChange={(e) => setCountryQuery(e.target.value)}
+                placeholder="Search country or code (+91, +1, +44...)"
+                className="w-full h-9 px-3 rounded-xl bg-[var(--bg-input)] text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              />
+              <div className="max-h-40 overflow-y-auto thin-scroll space-y-0.5">
+                {filteredCountries.map((c) => (
+                  <button
+                    key={c.code}
+                    type="button"
+                    onClick={() => {
+                      setCountryCode(c.code);
+                      setShowCountryPicker(false);
+                      setCountryQuery('');
+                    }}
+                    className={`w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between text-xs hover:bg-[var(--bg-hover)] cursor-pointer ${
+                      c.code === countryCode
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                        : 'text-[var(--text-main)]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <span>{c.flag}</span>
+                      <span className="truncate">{c.name}</span>
+                    </span>
+                    <span className="font-mono-num shrink-0">{c.dial}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
         <label className="block space-y-1">
           <span className="text-xs font-medium text-[var(--text-muted)]">Bio (optional)</span>

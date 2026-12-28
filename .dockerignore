@@ -1,0 +1,12 @@
+node_modules
+dist
+.git
+.gitignore
+.env
+.env.*
+*.log
+*.db
+.aistudio
+account_store_bot
+voting_bot
+group_chat_bot
