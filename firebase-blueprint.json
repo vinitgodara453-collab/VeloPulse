@@ -1,0 +1,334 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private authenticated VeloPulse user profile, preferences, and passcode lock settings.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "activeAccountId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "activeChatId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "passcodeEnabled": {
+          "type": "boolean"
+        },
+        "passcodeHash": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "passcodeSalt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "autoLockMinutes": {
+          "type": "number"
+        },
+        "seeded": {
+          "type": "boolean"
+        },
+        "settings": {
+          "type": "object"
+        },
+        "premium": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "email",
+        "displayName",
+        "passcodeEnabled",
+        "autoLockMinutes",
+        "seeded",
+        "settings",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceAccount": {
+      "title": "Workspace Account",
+      "description": "One of the user's up to 20 (or 30 Plus) VeloPulse workspace IDs.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slot": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "phoneLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "statusText": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "archivedChatIds": {
+          "type": "array"
+        },
+        "mutedChatIds": {
+          "type": "array"
+        },
+        "pinnedChatIds": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "slot",
+        "name",
+        "username",
+        "phoneLabel",
+        "bio",
+        "color",
+        "statusText",
+        "archivedChatIds",
+        "mutedChatIds",
+        "pinnedChatIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceChat": {
+      "title": "Workspace Chat",
+      "description": "A direct chat, saved notes chat, group, or channel owned by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["saved", "direct", "group", "channel"]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "memberIds": {
+          "type": "array"
+        },
+        "adminIds": {
+          "type": "array"
+        },
+        "pinnedMessageId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "type",
+        "title",
+        "description",
+        "color",
+        "memberIds",
+        "adminIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceMessage": {
+      "title": "Workspace Message",
+      "description": "A message inside one of the authenticated user's chats.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chatId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "replyToId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "forwardedFrom": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "reactions": {
+          "type": "object"
+        },
+        "readBy": {
+          "type": "array"
+        },
+        "editedAt": {
+          "type": "number"
+        },
+        "clientCreatedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "chatId",
+        "senderId",
+        "text",
+        "reactions",
+        "readBy",
+        "clientCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActiveSession": {
+      "title": "Active Device Session",
+      "description": "Tracks active browser sessions for remote logout and security visibility.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "browserLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "revoked": {
+          "type": "boolean"
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "deviceLabel",
+        "browserLabel",
+        "revoked",
+        "lastActiveAt",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile, settings, passcode hash, and Plus preview state."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/WorkspaceAccount" },
+      "description": "User's private VeloPulse workspace IDs (up to 30)."
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/WorkspaceChat" },
+      "description": "User's private chats, groups, and channels."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/WorkspaceMessage" },
+      "description": "User's private messages inside their workspace chats."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ActiveSession" },
+      "description": "User's active device sessions for visibility and remote revocation."
+    }
+  }
+}

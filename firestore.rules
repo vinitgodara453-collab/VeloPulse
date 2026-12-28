@@ -1,0 +1,317 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Reusable Hardened Helpers ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidStringList(val, maxItems) {
+      return val is list
+        && val.size() <= maxItems
+        && (val.size() == 0 || (val[0] is string && val[0].size() <= 128));
+    }
+
+    function isValidSettings(s) {
+      return s is map
+        && s.keys().hasAll(['theme', 'accent', 'wallpaper', 'bubbleStyle', 'fontSize', 'enterToSend'])
+        && s.keys().hasOnly(['theme', 'accent', 'wallpaper', 'bubbleStyle', 'fontSize', 'enterToSend'])
+        && s.theme in ['dark', 'light']
+        && s.accent in ['ocean', 'emerald', 'amber', 'crimson', 'violet', 'slate']
+        && s.wallpaper in ['pattern', 'grid', 'plain', 'aurora', 'doodle', 'sunset']
+        && s.bubbleStyle in ['classic', 'rounded', 'sharp']
+        && s.fontSize in ['sm', 'md', 'lg']
+        && s.enterToSend is bool;
+    }
+
+    function isValidPremium(data) {
+      return !('premium' in data)
+        || data.premium == null
+        || (
+          data.premium is map
+          && data.premium.keys().hasAll(['active', 'plan', 'priceInr', 'startedAt', 'expiresAt', 'badgeIcon'])
+          && data.premium.keys().hasOnly(['active', 'plan', 'priceInr', 'startedAt', 'expiresAt', 'badgeIcon'])
+          && data.premium.active is bool
+          && data.premium.plan in ['monthly', 'yearly']
+          && data.premium.priceInr is number
+          && data.premium.priceInr >= 0
+          && data.premium.priceInr <= 100000
+          && data.premium.startedAt is number
+          && data.premium.expiresAt is number
+          && data.premium.badgeIcon in ['crown', 'gem', 'star', 'zap']
+        );
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'displayName', 'passcodeEnabled', 'autoLockMinutes', 'seeded', 'settings', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'photoURL', 'activeAccountId', 'activeChatId', 'passcodeEnabled', 'passcodeHash', 'passcodeSalt', 'autoLockMinutes', 'seeded', 'settings', 'premium', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isBoundedString(data.email, 3, 200)
+        && isBoundedString(data.displayName, 1, 100)
+        && isValidOptionalString(data, 'photoURL', 600)
+        && isValidOptionalString(data, 'activeAccountId', 128)
+        && (!('activeChatId' in data) || data.activeChatId == null || (data.activeChatId is string && data.activeChatId.size() <= 128))
+        && data.passcodeEnabled is bool
+        && isValidOptionalString(data, 'passcodeHash', 128)
+        && isValidOptionalString(data, 'passcodeSalt', 64)
+        && (!data.passcodeEnabled || (
+          'passcodeHash' in data && data.passcodeHash is string && data.passcodeHash.size() >= 32
+          && 'passcodeSalt' in data && data.passcodeSalt is string && data.passcodeSalt.size() >= 16
+        ))
+        && data.autoLockMinutes is number
+        && data.autoLockMinutes >= 0
+        && data.autoLockMinutes <= 60
+        && data.seeded is bool
+        && isValidSettings(data.settings)
+        && isValidPremium(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAccount(data, userId) {
+      return data.keys().hasAll(['ownerId', 'slot', 'name', 'username', 'phoneLabel', 'bio', 'color', 'statusText', 'archivedChatIds', 'mutedChatIds', 'pinnedChatIds', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'slot', 'name', 'username', 'phoneLabel', 'bio', 'color', 'statusText', 'archivedChatIds', 'mutedChatIds', 'pinnedChatIds', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.slot is number
+        && data.slot >= 1
+        && data.slot <= 30
+        && isBoundedString(data.name, 1, 80)
+        && isBoundedString(data.username, 1, 40)
+        && data.username.matches('^[a-z0-9_]+$')
+        && isBoundedString(data.phoneLabel, 0, 60)
+        && isBoundedString(data.bio, 0, 300)
+        && isBoundedString(data.color, 1, 20)
+        && isBoundedString(data.statusText, 0, 60)
+        && isValidStringList(data.archivedChatIds, 100)
+        && isValidStringList(data.mutedChatIds, 100)
+        && isValidStringList(data.pinnedChatIds, 50)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChat(data, userId) {
+      return data.keys().hasAll(['ownerId', 'type', 'title', 'description', 'color', 'memberIds', 'adminIds', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'type', 'title', 'description', 'color', 'memberIds', 'adminIds', 'pinnedMessageId', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.type in ['saved', 'direct', 'group', 'channel']
+        && isBoundedString(data.title, 1, 120)
+        && isBoundedString(data.description, 0, 300)
+        && isBoundedString(data.color, 1, 20)
+        && isValidStringList(data.memberIds, 35)
+        && isValidStringList(data.adminIds, 35)
+        && (!('pinnedMessageId' in data) || data.pinnedMessageId == null || (data.pinnedMessageId is string && data.pinnedMessageId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, userId) {
+      return data.keys().hasAll(['ownerId', 'chatId', 'senderId', 'text', 'reactions', 'readBy', 'clientCreatedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'chatId', 'senderId', 'text', 'replyToId', 'forwardedFrom', 'reactions', 'readBy', 'editedAt', 'clientCreatedAt', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidId(data.chatId)
+        && isValidId(data.senderId)
+        && isBoundedString(data.text, 0, 4000)
+        && isValidOptionalString(data, 'replyToId', 128)
+        && isValidOptionalString(data, 'forwardedFrom', 120)
+        && data.reactions is map
+        && data.reactions.keys().size() <= 20
+        && isValidStringList(data.readBy, 35)
+        && (!('editedAt' in data) || data.editedAt is number)
+        && data.clientCreatedAt is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSession(data, userId) {
+      return data.keys().hasAll(['ownerId', 'deviceLabel', 'browserLabel', 'revoked', 'lastActiveAt', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'deviceLabel', 'browserLabel', 'revoked', 'lastActiveAt', 'createdAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isBoundedString(data.deviceLabel, 1, 120)
+        && isBoundedString(data.browserLabel, 1, 80)
+        && data.revoked is bool
+        && data.lastActiveAt is timestamp
+        && data.createdAt is timestamp;
+    }
+
+    // ---- /users/{userId} ----
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update workspace selection, settings, or Plus preview
+          incoming().diff(existing()).affectedKeys().hasOnly(['activeAccountId', 'activeChatId', 'settings', 'premium', 'seeded', 'displayName', 'photoURL', 'updatedAt'])
+          // Action: Update passcode lock settings
+          || incoming().diff(existing()).affectedKeys().hasOnly(['passcodeEnabled', 'passcodeHash', 'passcodeSalt', 'autoLockMinutes', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // ---- /users/{userId}/accounts/{accountId} ----
+      match /accounts/{accountId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(accountId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(accountId)
+          && isValidAccount(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(accountId)
+          && isValidAccount(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'username', 'phoneLabel', 'bio', 'color', 'statusText', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['archivedChatIds', 'mutedChatIds', 'pinnedChatIds', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(accountId);
+      }
+
+      // ---- /users/{userId}/chats/{chatId} ----
+      match /chats/{chatId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(chatId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(chatId)
+          && isValidChat(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(chatId)
+          && isValidChat(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().type == existing().type
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'color', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'adminIds', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['pinnedMessageId', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(chatId);
+      }
+
+      // ---- /users/{userId}/messages/{messageId} ----
+      match /messages/{messageId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(messageId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(messageId)
+          && isValidMessage(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && exists(/databases/$(database)/documents/users/$(userId)/chats/$(incoming().chatId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(messageId)
+          && isValidMessage(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().chatId == existing().chatId
+          && incoming().senderId == existing().senderId
+          && incoming().createdAt == existing().createdAt
+          && incoming().clientCreatedAt == existing().clientCreatedAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['text', 'editedAt', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['reactions', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['readBy', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(messageId);
+      }
+
+      // ---- /users/{userId}/sessions/{sessionId} ----
+      match /sessions/{sessionId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(sessionId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(sessionId)
+          && isValidSession(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().lastActiveAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(sessionId)
+          && isValidSession(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().lastActiveAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastActiveAt', 'deviceLabel', 'browserLabel'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['revoked', 'lastActiveAt'])
+          );
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(sessionId);
+      }
+    }
+  }
+}

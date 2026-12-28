@@ -117,20 +117,28 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-[var(--bg-sidebar)] border border-[var(--border-line)] shadow-2xl overflow-hidden"
+        className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl glass-card shadow-2xl overflow-hidden"
       >
         {/* Top Banner */}
-        <div className="px-6 py-5 bg-gradient-to-br from-slate-900 via-[#12243a] to-[#123338] text-white flex items-start justify-between gap-4 border-b border-white/10 shrink-0">
-          <div className="flex items-center gap-3.5">
+        <div className="relative px-6 py-5 bg-gradient-to-br from-[#06101e] via-[#0b1f33] to-[#0a2f35] text-white flex items-start justify-between gap-4 border-b border-white/10 shrink-0 overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="absolute -top-12 -right-12 w-52 h-52 rounded-full bg-cyan-400/18 blur-3xl pointer-events-none"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute -bottom-16 left-20 w-48 h-48 rounded-full bg-emerald-400/14 blur-3xl pointer-events-none"
+          />
+          <div className="relative flex items-center gap-4">
             <img
               src={APP_LOGO_URL}
               alt="VeloPulse"
-              className="w-12 h-12 rounded-xl object-cover shadow-md shrink-0"
+              className="w-13 h-13 rounded-2xl object-cover logo-halo shrink-0"
             />
             <div>
               <div className="flex items-center gap-2 text-amber-400">
@@ -218,7 +226,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                   onClick={() => setSelectedPlan('yearly')}
                   className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
                     selectedPlan === 'yearly'
-                      ? 'border-amber-500 bg-amber-500/10'
+                      ? 'border-amber-400 bg-gradient-to-br from-amber-500/18 via-amber-500/10 to-emerald-500/10 shadow-[0_6px_22px_rgba(245,158,11,0.18),inset_0_1px_0_rgba(255,255,255,0.16)]'
                       : 'border-[var(--border-line)] bg-[var(--bg-surface)] hover:border-amber-500/50'
                   }`}
                 >
@@ -271,7 +279,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                       onActivatePlan(selectedPlan);
                       setView('studio');
                     }}
-                    className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer whitespace-nowrap transition-colors"
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 hover:brightness-105 text-slate-950 text-xs font-bold shadow-[0_6px_20px_rgba(245,158,11,0.34),inset_0_1px_0_rgba(255,255,255,0.5)] cursor-pointer whitespace-nowrap transition-all active:scale-[0.97]"
                   >
                     {active && premium?.plan === selectedPlan
                       ? 'Open Theme Studio'

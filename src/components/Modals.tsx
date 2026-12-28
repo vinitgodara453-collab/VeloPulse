@@ -30,16 +30,16 @@ interface ModalShellProps {
 
 const ModalShell: React.FC<ModalShellProps> = ({ title, subtitle, onClose, wide, children }) => (
   <div
-    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
     onClick={onClose}
   >
     <div
       onClick={(e) => e.stopPropagation()}
       className={`w-full ${
         wide ? 'max-w-2xl' : 'max-w-md'
-      } max-h-[88vh] flex flex-col rounded-2xl bg-[var(--bg-sidebar)] border border-[var(--border-line)] shadow-2xl overflow-hidden`}
+      } max-h-[88vh] flex flex-col rounded-3xl glass-card shadow-2xl overflow-hidden`}
     >
-      <div className="px-5 py-4 border-b border-[var(--border-line)] flex items-center justify-between gap-3 shrink-0">
+      <div className="px-5 py-4 glass-header flex items-center justify-between gap-3 shrink-0">
         <div>
           <h2 className="text-base font-semibold text-[var(--text-main)]">{title}</h2>
           {subtitle && <p className="text-xs text-[var(--text-muted)] mt-0.5">{subtitle}</p>}
@@ -121,7 +121,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
   return (
     <ModalShell
       title={initial ? `Edit ID ${String(initial.slot).padStart(2, '0')}` : `Add New ID (${nextSlot}/${maxAccounts})`}
-      subtitle="Create a local workspace profile. No external login or OTP required."
+      subtitle="Protected under your verified VeloPulse login. No extra OTP required."
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-4">

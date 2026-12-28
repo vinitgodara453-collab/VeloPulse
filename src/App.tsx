@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import type { User } from 'firebase/auth';
 import { X } from 'lucide-react';
 import type {
   Account,
@@ -12,7 +14,28 @@ import type {
 } from './types';
 import { MAX_PLUS_ACCOUNTS, PLUS_MONTHLY_PRICE, PLUS_YEARLY_PRICE } from './types';
 import { buildAutoFillAccounts, createSeedState } from './seed';
+import { auth, googleProvider } from './firebase';
+import type { UserSecurityProfile } from './firebaseSync';
 import {
+  batchSeedAccounts,
+  createCloudChat,
+  createCloudMessage,
+  deleteCloudAccount,
+  deleteCloudMessage,
+  loadOrCreateWorkspace,
+  revokeUserSession,
+  syncAccountChatLists,
+  syncPasscodeSettings,
+  syncProfilePatch,
+  updateCloudChatMembers,
+  updateCloudChatPin,
+  updateCloudMessageReactions,
+  updateCloudMessageText,
+  upsertCloudAccount,
+} from './firebaseSync';
+import { clearSessionId, verifyPasscode } from './security';
+import {
+  APP_LOGO_URL,
   AVATAR_COLORS,
   downloadJson,
   draftKey,
@@ -23,14 +46,15 @@ import {
   getMaxAccounts,
   getMaxAttachmentBytes,
   isPlusActive,
-  loadState,
-  saveState,
   uid,
 } from './store';
 import { AccountRail } from './components/AccountRail';
 import { ChatSidebar } from './components/ChatSidebar';
 import { ChatArea } from './components/ChatArea';
 import { InfoDrawer } from './components/InfoDrawer';
+import { AuthGate } from './components/AuthGate';
+import { LockScreen } from './components/LockScreen';
+import { SecurityModal } from './components/SecurityModal';
 import {
   AccountFormModal,
   AccountManagerModal,
@@ -41,7 +65,15 @@ import {
 import { PremiumModal } from './components/PremiumModal';
 
 export default function App() {
-  const [state, setState] = useState<AppState>(() => loadState(createSeedState()));
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [workspaceLoading, setWorkspaceLoading] = useState(false);
+  const [securityProfile, setSecurityProfile] = useState<UserSecurityProfile | null>(null);
+  const [sessionId, setSessionId] = useState<string>('');
+  const [isLocked, setIsLocked] = useState(false);
+
+  const [state, setState] = useState<AppState>(() => createSeedState());
   const [mobileShowChat, setMobileShowChat] = useState(false);
   const [infoOpen, setInfoOpen] = useState(true);
   const [jumpTargetId, setJumpTargetId] = useState<string | null>(null);
@@ -51,12 +83,15 @@ export default function App() {
   const [showManager, setShowManager] = useState(false);
   const [showNewChat, setShowNewChat] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showSecurity, setShowSecurity] = useState(false);
   const [showPlus, setShowPlus] = useState(false);
   const [accountModal, setAccountModal] = useState<{ open: boolean; editing?: Account }>({
     open: false,
   });
   const [forwardMsg, setForwardMsg] = useState<Message | null>(null);
   const [lightbox, setLightbox] = useState<{ dataUrl: string; title: string } | null>(null);
+
+  const lastActivityRef = useRef<number>(Date.now());
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -68,10 +103,87 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  // Persist to localStorage
+  // Listen to verified Firebase Auth state
   useEffect(() => {
-    saveState(state);
-  }, [state]);
+    const unsub = onAuthStateChanged(auth, async (user) => {
+      setAuthUser(user);
+      setAuthReady(true);
+      if (!user) {
+        setSecurityProfile(null);
+        setIsLocked(false);
+        setSessionId('');
+        return;
+      }
+
+      setWorkspaceLoading(true);
+      setAuthError(null);
+      try {
+        const ws = await loadOrCreateWorkspace(user);
+        if (ws.sessionRevoked) {
+          clearSessionId();
+          await signOut(auth);
+          setAuthError('This device session was signed out remotely. Please sign in again.');
+          return;
+        }
+        setSecurityProfile(ws.profile);
+        setSessionId(ws.sessionId);
+        setIsLocked(ws.profile.passcodeEnabled);
+        lastActivityRef.current = Date.now();
+
+        const fallback = createSeedState();
+        const loadedAccounts = ws.accounts.length > 0 ? ws.accounts : fallback.accounts.slice(0, 1);
+        const activeAccId =
+          ws.profile.activeAccountId && loadedAccounts.some((a) => a.id === ws.profile.activeAccountId)
+            ? ws.profile.activeAccountId
+            : loadedAccounts[0].id;
+        const activeChatId =
+          ws.profile.activeChatId && ws.chats.some((c) => c.id === ws.profile.activeChatId)
+            ? ws.profile.activeChatId
+            : ws.chats[0]?.id || null;
+
+        setState({
+          version: 1,
+          accounts: loadedAccounts,
+          activeAccountId: activeAccId,
+          activeChatId,
+          chats: ws.chats,
+          messages: ws.messages,
+          drafts: {},
+          settings: ws.profile.settings,
+          premium: ws.profile.premium || null,
+        });
+      } catch (err) {
+        console.error('Failed to load workspace:', err);
+        setAuthError('Could not load your secure workspace. Please try signing in again.');
+      } finally {
+        setWorkspaceLoading(false);
+      }
+    });
+    return unsub;
+  }, []);
+
+  // Idle auto-lock timer
+  useEffect(() => {
+    if (!authUser || !securityProfile?.passcodeEnabled || !securityProfile.autoLockMinutes || isLocked) {
+      return undefined;
+    }
+    const touch = () => {
+      lastActivityRef.current = Date.now();
+    };
+    window.addEventListener('pointerdown', touch, { passive: true });
+    window.addEventListener('keydown', touch, { passive: true });
+    const interval = window.setInterval(() => {
+      const limitMs = securityProfile.autoLockMinutes * 60 * 1000;
+      if (Date.now() - lastActivityRef.current >= limitMs) {
+        setIsLocked(true);
+      }
+    }, 15000);
+    return () => {
+      window.removeEventListener('pointerdown', touch);
+      window.removeEventListener('keydown', touch);
+      window.clearInterval(interval);
+    };
+  }, [authUser, securityProfile?.passcodeEnabled, securityProfile?.autoLockMinutes, isLocked]);
 
   // Sync Tailwind dark class & Plus accent theme
   useEffect(() => {
@@ -87,6 +199,7 @@ export default function App() {
 
   // Keyboard shortcuts: Escape closes modals, Alt+1..9 switches accounts
   useEffect(() => {
+    if (!authUser || isLocked) return undefined;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setLightbox(null);
@@ -95,6 +208,7 @@ export default function App() {
         setShowManager(false);
         setShowNewChat(false);
         setShowSettings(false);
+        setShowSecurity(false);
         setShowPlus(false);
       } else if (e.altKey && /^[1-9]$/.test(e.key)) {
         const slot = Number(e.key);
@@ -108,6 +222,60 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  const handleGoogleSignIn = async () => {
+    setAuthError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('popup-closed-by-user')) {
+        setAuthError('Sign-in popup was closed. Tap Continue with Google to try again.');
+      } else if (msg.includes('popup-blocked')) {
+        setAuthError('Popup was blocked by your browser. Allow popups for this site and retry.');
+      } else {
+        setAuthError('Could not complete Google Sign-In. Please check your connection and try again.');
+      }
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (authUser && sessionId) {
+      try {
+        await revokeUserSession(authUser.uid, sessionId);
+      } catch {
+        // Proceed with sign out even if network is slow
+      }
+    }
+    clearSessionId();
+    setShowSecurity(false);
+    setShowSettings(false);
+    setIsLocked(false);
+    await signOut(auth);
+  };
+
+  const handleVerifyUnlock = async (pin: string): Promise<boolean> => {
+    if (!securityProfile?.passcodeHash || !securityProfile?.passcodeSalt) return true;
+    const ok = await verifyPasscode(pin, securityProfile.passcodeSalt, securityProfile.passcodeHash);
+    if (ok) {
+      lastActivityRef.current = Date.now();
+      setIsLocked(false);
+    }
+    return ok;
+  };
+
+  const handleUpdatePasscode = async (payload: {
+    passcodeEnabled: boolean;
+    passcodeHash: string;
+    passcodeSalt: string;
+    autoLockMinutes: number;
+  }) => {
+    if (!authUser) return;
+    await syncPasscodeSettings(authUser.uid, payload);
+    setSecurityProfile((prev) => (prev ? { ...prev, ...payload } : prev));
+  };
+
+  const cloudUid = authUser?.uid;
 
   const activeAccount =
     state.accounts.find((a) => a.id === state.activeAccountId) || state.accounts[0];
@@ -141,6 +309,9 @@ export default function App() {
       const fallbackChat = stillVisible
         ? prev.activeChatId
         : prev.chats.find((c) => c.memberIds.includes(accountId))?.id || null;
+      if (cloudUid) {
+        void syncProfilePatch(cloudUid, { activeAccountId: accountId, activeChatId: fallbackChat });
+      }
       return {
         ...prev,
         activeAccountId: accountId,
@@ -152,6 +323,9 @@ export default function App() {
 
   const handleSelectChat = (chatId: string) => {
     setMobileShowChat(true);
+    if (cloudUid) {
+      void syncProfilePatch(cloudUid, { activeChatId: chatId });
+    }
     setState((prev) => ({
       ...prev,
       activeChatId: chatId,
@@ -187,15 +361,23 @@ export default function App() {
       messages: [...prev.messages, msg],
       drafts: { ...prev.drafts, [key]: '' },
     }));
+    if (cloudUid) {
+      void createCloudMessage(cloudUid, msg);
+      if (attachment) {
+        notify('Sent! Note: file previews stay local to this device.');
+      }
+    }
   };
 
   const handleEditMessage = (messageId: string, newText: string) => {
+    const editedAt = Date.now();
     setState((prev) => ({
       ...prev,
       messages: prev.messages.map((m) =>
-        m.id === messageId ? { ...m, text: newText, editedAt: Date.now() } : m,
+        m.id === messageId ? { ...m, text: newText, editedAt } : m,
       ),
     }));
+    if (cloudUid) void updateCloudMessageText(cloudUid, messageId, newText, editedAt);
     notify('Message updated');
   };
 
@@ -207,18 +389,19 @@ export default function App() {
         c.pinnedMessageId === messageId ? { ...c, pinnedMessageId: undefined } : c,
       ),
     }));
+    if (cloudUid) void deleteCloudMessage(cloudUid, messageId);
   };
 
   const handleTogglePin = (messageId: string) => {
     if (!activeChat) return;
+    const nextPin = activeChat.pinnedMessageId === messageId ? undefined : messageId;
     setState((prev) => ({
       ...prev,
       chats: prev.chats.map((c) =>
-        c.id === activeChat.id
-          ? { ...c, pinnedMessageId: c.pinnedMessageId === messageId ? undefined : messageId }
-          : c,
+        c.id === activeChat.id ? { ...c, pinnedMessageId: nextPin } : c,
       ),
     }));
+    if (cloudUid) void updateCloudChatPin(cloudUid, activeChat.id, nextPin);
   };
 
   const handleToggleReaction = (messageId: string, emoji: string) => {
@@ -233,6 +416,7 @@ export default function App() {
         const reactions = { ...m.reactions };
         if (next.length === 0) delete reactions[emoji];
         else reactions[emoji] = next;
+        if (cloudUid) void updateCloudMessageReactions(cloudUid, messageId, reactions);
         return { ...m, reactions };
       }),
     }));
@@ -253,6 +437,13 @@ export default function App() {
         reactions: {},
         readBy: [prev.activeAccountId],
       };
+      if (cloudUid) {
+        if (created) {
+          void createCloudChat(cloudUid, chat).then(() => createCloudMessage(cloudUid, copy));
+        } else {
+          void createCloudMessage(cloudUid, copy);
+        }
+      }
       return {
         ...prev,
         chats: created ? [...prev.chats, chat] : prev.chats,
@@ -277,6 +468,7 @@ export default function App() {
         reactions: {},
         readBy: [prev.activeAccountId],
       };
+      if (cloudUid) void createCloudMessage(cloudUid, fwd);
       return {
         ...prev,
         activeChatId: targetChatId,
@@ -295,40 +487,44 @@ export default function App() {
     const priceInr = plan === 'yearly' ? PLUS_YEARLY_PRICE : PLUS_MONTHLY_PRICE;
     const days = plan === 'yearly' ? 365 : 30;
     const now = Date.now();
-    setState((prev) => ({
-      ...prev,
-      premium: {
-        active: true,
-        plan,
-        priceInr,
-        startedAt: now,
-        expiresAt: now + days * 24 * 60 * 60 * 1000,
-        badgeIcon: prev.premium?.badgeIcon || 'crown',
-      },
-    }));
+    const premiumObj = {
+      active: true,
+      plan,
+      priceInr,
+      startedAt: now,
+      expiresAt: now + days * 24 * 60 * 60 * 1000,
+      badgeIcon: state.premium?.badgeIcon || ('crown' as BadgeIcon),
+    };
+    setState((prev) => ({ ...prev, premium: premiumObj }));
+    if (cloudUid) void syncProfilePatch(cloudUid, { premium: premiumObj });
     notify(`VeloPulse Plus (${plan === 'yearly' ? 'Annual' : 'Monthly'} · ${formatInr(priceInr)}) activated!`);
   };
 
   const handleCancelPlan = () => {
+    const nextSettings: AppSettings = {
+      ...state.settings,
+      accent: 'ocean',
+      bubbleStyle: 'classic',
+      wallpaper: ['aurora', 'doodle', 'sunset'].includes(state.settings.wallpaper)
+        ? 'pattern'
+        : state.settings.wallpaper,
+    };
     setState((prev) => ({
       ...prev,
       premium: null,
-      settings: {
-        ...prev.settings,
-        accent: 'ocean',
-        bubbleStyle: 'classic',
-        wallpaper: ['aurora', 'doodle', 'sunset'].includes(prev.settings.wallpaper)
-          ? 'pattern'
-          : prev.settings.wallpaper,
-      },
+      settings: nextSettings,
     }));
+    if (cloudUid) void syncProfilePatch(cloudUid, { premium: null, settings: nextSettings });
     notify('VeloPulse Plus canceled. Reverted to Free theme.');
   };
 
   const handleChangeBadge = (badge: BadgeIcon) => {
-    setState((prev) =>
-      prev.premium ? { ...prev, premium: { ...prev.premium, badgeIcon: badge } } : prev,
-    );
+    setState((prev) => {
+      if (!prev.premium) return prev;
+      const nextPremium = { ...prev.premium, badgeIcon: badge };
+      if (cloudUid) void syncProfilePatch(cloudUid, { premium: nextPremium });
+      return { ...prev, premium: nextPremium };
+    });
   };
 
   const handleSaveAccount = (data: {
@@ -341,10 +537,12 @@ export default function App() {
   }) => {
     const editing = accountModal.editing;
     if (editing) {
+      const updated = { ...editing, ...data };
       setState((prev) => ({
         ...prev,
-        accounts: prev.accounts.map((a) => (a.id === editing.id ? { ...a, ...data } : a)),
+        accounts: prev.accounts.map((a) => (a.id === editing.id ? updated : a)),
       }));
+      if (cloudUid) void upsertCloudAccount(cloudUid, updated, false);
       notify('Account updated');
     } else {
       if (state.accounts.length >= maxAccounts) {
@@ -381,6 +579,10 @@ export default function App() {
         activeAccountId: newAcc.id,
         activeChatId: savedChat.id,
       }));
+      if (cloudUid) {
+        void upsertCloudAccount(cloudUid, newAcc, true).then(() => createCloudChat(cloudUid, savedChat));
+        void syncProfilePatch(cloudUid, { activeAccountId: newAcc.id, activeChatId: savedChat.id });
+      }
       notify(`Added ID ${String(slot).padStart(2, '0')} · @${newAcc.username}`);
     }
     setAccountModal({ open: false });
@@ -399,6 +601,7 @@ export default function App() {
           adminIds: c.adminIds.filter((m) => m !== id),
         }))
         .filter((c) => c.memberIds.length > 0 && (c.type !== 'direct' || c.memberIds.length === 2));
+      if (cloudUid) void deleteCloudAccount(cloudUid, id);
       return {
         ...prev,
         accounts: remaining,
@@ -430,6 +633,9 @@ export default function App() {
           ? { ...c, memberIds: Array.from(new Set([...c.memberIds, ...newIds])) }
           : c,
       );
+      if (cloudUid) {
+        void batchSeedAccounts(cloudUid, additions, savedChats);
+      }
       return {
         ...prev,
         accounts: [...prev.accounts, ...additions],
@@ -448,7 +654,7 @@ export default function App() {
         const tempState = { ...prev, chats };
         const { chat, created } = findOrCreateDirectChat(tempState, senderId, targetId);
         if (created) chats.push(chat);
-        messages.push({
+        const msg: Message = {
           id: uid('msg'),
           chatId: chat.id,
           senderId,
@@ -456,7 +662,15 @@ export default function App() {
           createdAt: Date.now(),
           reactions: {},
           readBy: [senderId],
-        });
+        };
+        messages.push(msg);
+        if (cloudUid) {
+          if (created) {
+            void createCloudChat(cloudUid, chat).then(() => createCloudMessage(cloudUid, msg));
+          } else {
+            void createCloudMessage(cloudUid, msg);
+          }
+        }
       }
       return { ...prev, chats, messages };
     });
@@ -466,6 +680,8 @@ export default function App() {
   const handleStartDirect = (peerId: string) => {
     setState((prev) => {
       const { chat, created } = findOrCreateDirectChat(prev, prev.activeAccountId, peerId);
+      if (cloudUid && created) void createCloudChat(cloudUid, chat);
+      if (cloudUid) void syncProfilePatch(cloudUid, { activeChatId: chat.id });
       return {
         ...prev,
         chats: created ? [...prev.chats, chat] : prev.chats,
@@ -479,6 +695,8 @@ export default function App() {
   const handleOpenSaved = () => {
     setState((prev) => {
       const { chat, created } = findOrCreateSavedChat(prev, prev.activeAccountId);
+      if (cloudUid && created) void createCloudChat(cloudUid, chat);
+      if (cloudUid) void syncProfilePatch(cloudUid, { activeChatId: chat.id });
       return {
         ...prev,
         chats: created ? [...prev.chats, chat] : prev.chats,
@@ -522,6 +740,9 @@ export default function App() {
       messages: [...prev.messages, intro],
       activeChatId: newChat.id,
     }));
+    if (cloudUid) {
+      void createCloudChat(cloudUid, newChat).then(() => createCloudMessage(cloudUid, intro));
+    }
     setMobileShowChat(true);
     notify(`${type === 'group' ? 'Group' : 'Channel'} created`);
   };
@@ -533,7 +754,9 @@ export default function App() {
         if (a.id !== prev.activeAccountId) return a;
         const list = a[field];
         const next = list.includes(chatId) ? list.filter((x) => x !== chatId) : [...list, chatId];
-        return { ...a, [field]: next };
+        const updated = { ...a, [field]: next };
+        if (cloudUid) void syncAccountChatLists(cloudUid, updated);
+        return updated;
       }),
     }));
   };
@@ -541,11 +764,12 @@ export default function App() {
   const handleAddMember = (chatId: string, accountId: string) => {
     setState((prev) => ({
       ...prev,
-      chats: prev.chats.map((c) =>
-        c.id === chatId && !c.memberIds.includes(accountId)
-          ? { ...c, memberIds: [...c.memberIds, accountId] }
-          : c,
-      ),
+      chats: prev.chats.map((c) => {
+        if (c.id !== chatId || c.memberIds.includes(accountId)) return c;
+        const memberIds = [...c.memberIds, accountId];
+        if (cloudUid) void updateCloudChatMembers(cloudUid, chatId, memberIds, c.adminIds);
+        return { ...c, memberIds };
+      }),
     }));
     notify('Member added');
   };
@@ -553,32 +777,42 @@ export default function App() {
   const handleRemoveMember = (chatId: string, accountId: string) => {
     setState((prev) => ({
       ...prev,
-      chats: prev.chats.map((c) =>
-        c.id === chatId
-          ? {
-              ...c,
-              memberIds: c.memberIds.filter((id) => id !== accountId),
-              adminIds: c.adminIds.filter((id) => id !== accountId),
-            }
-          : c,
-      ),
+      chats: prev.chats.map((c) => {
+        if (c.id !== chatId) return c;
+        const memberIds = c.memberIds.filter((id) => id !== accountId);
+        const adminIds = c.adminIds.filter((id) => id !== accountId);
+        if (cloudUid) void updateCloudChatMembers(cloudUid, chatId, memberIds, adminIds);
+        return { ...c, memberIds, adminIds };
+      }),
     }));
     notify('Member removed');
   };
 
   const handleClearHistory = (chatId: string) => {
-    setState((prev) => ({
-      ...prev,
-      messages: prev.messages.filter((m) => m.chatId !== chatId),
-      chats: prev.chats.map((c) =>
-        c.id === chatId ? { ...c, pinnedMessageId: undefined } : c,
-      ),
-    }));
+    setState((prev) => {
+      if (cloudUid) {
+        for (const m of prev.messages) {
+          if (m.chatId === chatId) void deleteCloudMessage(cloudUid, m.id);
+        }
+        void updateCloudChatPin(cloudUid, chatId, undefined);
+      }
+      return {
+        ...prev,
+        messages: prev.messages.filter((m) => m.chatId !== chatId),
+        chats: prev.chats.map((c) =>
+          c.id === chatId ? { ...c, pinnedMessageId: undefined } : c,
+        ),
+      };
+    });
     notify('Chat history cleared');
   };
 
   const handleUpdateSettings = (patch: Partial<AppSettings>) => {
-    setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
+    setState((prev) => {
+      const nextSettings = { ...prev.settings, ...patch };
+      if (cloudUid) void syncProfilePatch(cloudUid, { settings: nextSettings });
+      return { ...prev, settings: nextSettings };
+    });
   };
 
   const handleExportBackup = () => {
@@ -629,6 +863,36 @@ export default function App() {
     ? state.drafts[draftKey(activeAccount.id, activeChat.id)] || ''
     : '';
 
+  if (!authReady || workspaceLoading) {
+    return (
+      <div className="h-full w-full flex flex-col items-center justify-center chat-wallpaper-aurora p-6 text-center">
+        <img
+          src={APP_LOGO_URL}
+          alt="VeloPulse"
+          className="w-16 h-16 rounded-2xl object-cover logo-halo mb-4"
+        />
+        <p className="text-base font-bold brand-text-glow">VeloPulse</p>
+        <p className="text-xs text-[var(--text-muted)] mt-1.5">
+          {workspaceLoading ? 'Syncing your secure workspace...' : 'Verifying session...'}
+        </p>
+      </div>
+    );
+  }
+
+  if (!authUser || !securityProfile) {
+    return <AuthGate onSignIn={handleGoogleSignIn} error={authError} />;
+  }
+
+  if (isLocked && securityProfile.passcodeEnabled) {
+    return (
+      <LockScreen
+        userName={securityProfile.displayName}
+        onVerify={handleVerifyUnlock}
+        onSignOut={() => void handleSignOut()}
+      />
+    );
+  }
+
   return (
     <div className="h-full w-full flex flex-col md:flex-row overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-main)]">
       {/* 1. Left 20-Account Switcher Rail */}
@@ -637,6 +901,7 @@ export default function App() {
           accounts={state.accounts}
           maxAccounts={maxAccounts}
           isPlus={isPlus}
+          passcodeEnabled={securityProfile.passcodeEnabled}
           activeAccountId={activeAccount.id}
           chats={state.chats}
           messages={state.messages}
@@ -644,6 +909,8 @@ export default function App() {
           onAddAccount={() => setAccountModal({ open: true })}
           onOpenManager={() => setShowManager(true)}
           onOpenPlus={() => setShowPlus(true)}
+          onOpenSecurity={() => setShowSecurity(true)}
+          onLockNow={() => setIsLocked(true)}
           onOpenSettings={() => setShowSettings(true)}
         />
       </div>
@@ -810,6 +1077,18 @@ export default function App() {
           onCancelPlan={handleCancelPlan}
           onChangeBadge={handleChangeBadge}
           onUpdateSettings={handleUpdateSettings}
+        />
+      )}
+
+      {showSecurity && (
+        <SecurityModal
+          profile={securityProfile}
+          currentSessionId={sessionId}
+          onClose={() => setShowSecurity(false)}
+          onUpdatePasscode={handleUpdatePasscode}
+          onLockNow={() => setIsLocked(true)}
+          onSignOut={() => void handleSignOut()}
+          onNotify={notify}
         />
       )}
 

@@ -120,7 +120,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   return (
     <section
       aria-label="Chats"
-      className="relative flex flex-col w-full md:w-[320px] lg:w-[340px] h-full bg-[var(--bg-sidebar)] border-r border-[var(--border-line)] shrink-0"
+      className="relative flex flex-col w-full md:w-[320px] lg:w-[340px] h-full glass-panel border-r border-[var(--border-line)] shrink-0"
     >
       {/* Top header + search */}
       <div className="px-3 pt-3 pb-2 space-y-2.5">
@@ -144,7 +144,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search chats or messages"
-              className="w-full h-9 pl-9 pr-8 rounded-full bg-[var(--bg-input)] text-[13px] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              className="w-full h-9 pl-9 pr-8 rounded-full bg-[var(--bg-input)] border border-[var(--border-line)] text-[13px] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/25 transition-all"
             />
             {search && (
               <button
@@ -162,25 +162,25 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         {/* Active account identity line (unboxed metadata) */}
         <div className="flex items-center justify-between px-1.5 text-xs gap-2">
           <div className="flex items-center gap-1.5 min-w-0 text-[var(--text-muted)]">
+            <span className="font-bold brand-text-glow tracking-tight shrink-0">VeloPulse</span>
+            <span aria-hidden="true">·</span>
             <span className="font-semibold text-[var(--text-main)] truncate">
               {activeAccount.name}
             </span>
             {isPlus && <PlusBadge icon={badgeIcon} size={13} />}
-            <span aria-hidden="true">·</span>
-            <span className="font-mono-num truncate">@{activeAccount.username}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={onOpenPlus}
-              className="text-amber-500 hover:underline whitespace-nowrap shrink-0 font-semibold cursor-pointer"
+              className="text-amber-500 hover:text-amber-400 hover:underline whitespace-nowrap shrink-0 font-semibold cursor-pointer transition-colors"
             >
               {isPlus ? 'Plus' : 'Get Plus'}
             </button>
             <button
               type="button"
               onClick={onOpenManager}
-              className="text-[var(--accent)] hover:underline whitespace-nowrap shrink-0 font-medium cursor-pointer"
+              className="font-mono-num text-[var(--accent)] hover:underline whitespace-nowrap shrink-0 font-medium cursor-pointer"
             >
               ID {String(activeAccount.slot).padStart(2, '0')}
             </button>
@@ -199,9 +199,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                   setShowArchived(false);
                   setFolder(f.id);
                 }}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   active
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] shadow-[inset_0_0_0_1px_var(--accent-glow)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
@@ -243,7 +243,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
               <button
                 type="button"
                 onClick={onOpenNewChat}
-                className="px-4 py-2 text-xs font-semibold rounded-lg bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)] transition-colors cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold rounded-lg sheen-btn cursor-pointer"
               >
                 New Chat
               </button>
@@ -279,9 +279,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 key={chat.id}
                 type="button"
                 onClick={() => onSelectChat(chat.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                className={`w-[calc(100%-12px)] mx-1.5 mb-0.5 rounded-xl flex items-center gap-3 px-2.5 py-2.5 text-left transition-all cursor-pointer ${
                   selected
-                    ? 'bg-[var(--bg-active)] text-[var(--text-main)]'
+                    ? 'bg-[var(--bg-active)] text-[var(--text-main)] shadow-[inset_0_0_0_1px_var(--accent-glow)]'
                     : 'hover:bg-[var(--bg-hover)] text-[var(--text-main)]'
                 }`}
               >
@@ -344,10 +344,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                       )}
                       {unread > 0 && (
                         <span
-                          className={`font-mono-num min-w-[20px] h-[20px] px-1.5 rounded-full text-[11px] font-semibold flex items-center justify-center ${
+                          className={`font-mono-num min-w-[20px] h-[20px] px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center ${
                             muted
                               ? 'bg-[var(--text-subtle)] text-white'
-                              : 'bg-[var(--accent)] text-white'
+                              : 'sheen-btn'
                           }`}
                         >
                           {unread > 99 ? '99+' : unread}
@@ -368,7 +368,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         onClick={onOpenNewChat}
         aria-label="New chat, group, or channel"
         title="New Chat / Group / Channel"
-        className="absolute bottom-4 right-4 w-12 h-12 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white shadow-lg flex items-center justify-center transition-transform duration-150 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+        className="absolute bottom-4 right-4 w-12 h-12 rounded-full sheen-btn flex items-center justify-center hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--accent)] cursor-pointer"
       >
         <Edit3 size={19} />
       </button>

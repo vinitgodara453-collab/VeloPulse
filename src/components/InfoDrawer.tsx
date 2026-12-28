@@ -82,10 +82,10 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
   return (
     <aside
       aria-label="Chat info"
-      className="w-full lg:w-[300px] h-full bg-[var(--bg-sidebar)] border-l border-[var(--border-line)] flex flex-col shrink-0 overflow-hidden"
+      className="w-full lg:w-[300px] h-full glass-panel border-l border-[var(--border-line)] flex flex-col shrink-0 overflow-hidden"
     >
       {/* Header */}
-      <div className="h-[58px] px-4 flex items-center justify-between border-b border-[var(--border-line)] shrink-0">
+      <div className="h-[60px] px-4 flex items-center justify-between glass-header shrink-0">
         <h2 className="text-sm font-semibold text-[var(--text-main)]">
           {chat.type === 'channel'
             ? 'Channel Info'
@@ -107,18 +107,25 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
 
       <div className="flex-1 overflow-y-auto thin-scroll">
         {/* Identity section */}
-        <div className="p-5 flex flex-col items-center text-center border-b border-[var(--border-line)]">
-          <Avatar
-            name={display.title}
-            color={display.color}
-            dataUrl={display.avatarDataUrl}
-            chatType={chat.type}
-            size="xl"
+        <div className="relative p-5 flex flex-col items-center text-center border-b border-[var(--border-line)] overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="absolute -top-10 left-1/2 -translate-x-1/2 w-40 h-40 rounded-full blur-3xl opacity-30 pointer-events-none"
+            style={{ background: 'var(--accent-grad)' }}
           />
-          <h3 className="mt-3 text-base font-semibold text-[var(--text-main)]">{display.title}</h3>
-          <p className="text-xs text-[var(--text-muted)] mt-0.5">{display.subtitle}</p>
+          <div className="relative rounded-full p-1" style={{ boxShadow: '0 0 24px var(--accent-glow)' }}>
+            <Avatar
+              name={display.title}
+              color={display.color}
+              dataUrl={display.avatarDataUrl}
+              chatType={chat.type}
+              size="xl"
+            />
+          </div>
+          <h3 className="relative mt-3 text-base font-semibold text-[var(--text-main)]">{display.title}</h3>
+          <p className="relative text-xs text-[var(--text-muted)] mt-0.5">{display.subtitle}</p>
           {(chat.description || display.peer?.bio) && (
-            <p className="text-xs text-[var(--text-muted)] mt-3 leading-relaxed">
+            <p className="relative text-xs text-[var(--text-muted)] mt-3 leading-relaxed">
               {display.peer?.bio || chat.description}
             </p>
           )}
@@ -127,7 +134,7 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
             <button
               type="button"
               onClick={() => onSwitchAccount(display.peer!.id)}
-              className="mt-4 w-full py-2 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="relative mt-4 w-full py-2.5 px-3 rounded-xl sheen-btn text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
             >
               <ArrowRightLeft size={14} />
               Switch to @{display.peer.username}
@@ -316,7 +323,7 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => onJumpToMessage(pinnedMsg.id)}
-                className="w-full text-left p-3 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                className="w-full text-left p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--accent)] mb-1">
                   <Pin size={12} />

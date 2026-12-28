@@ -174,16 +174,16 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   if (!chat) {
     return (
       <main className="flex-1 flex flex-col items-center justify-center chat-wallpaper-pattern text-center p-8">
-        <div className="px-6 py-5 rounded-2xl bg-[var(--bg-sidebar)]/90 border border-[var(--border-line)] max-w-sm flex flex-col items-center">
+        <div className="px-7 py-6 rounded-3xl glass-card max-w-sm flex flex-col items-center">
           <img
             src={APP_LOGO_URL}
             alt="VeloPulse"
-            className="w-16 h-16 rounded-2xl object-cover shadow-md mb-3"
+            className="w-18 h-18 rounded-2xl object-cover logo-halo mb-4"
           />
-          <h2 className="text-base font-semibold text-[var(--text-main)]">
+          <h2 className="text-lg font-bold tracking-tight brand-text-glow">
             Welcome to VeloPulse
           </h2>
-          <p className="text-xs text-[var(--text-muted)] mt-1.5 leading-relaxed">
+          <p className="text-xs text-[var(--text-muted)] mt-2 leading-relaxed">
             Switch between up to 20–30 workspace IDs on the left rail, send messages, share images, or manage groups and channels.
           </p>
         </div>
@@ -296,7 +296,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   return (
     <main className={`flex-1 flex flex-col min-w-0 h-full relative ${wallpaperClass}`}>
       {/* Chat Header */}
-      <header className="h-[58px] px-3 sm:px-4 bg-[var(--bg-header)] border-b border-[var(--border-line)] flex items-center justify-between gap-3 shrink-0 z-10">
+      <header className="h-[60px] px-3 sm:px-4 glass-header flex items-center justify-between gap-3 shrink-0 z-10">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -336,7 +336,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               type="button"
               onClick={() => onSwitchAccount(display.peer!.id)}
               title={`Switch active account to @${display.peer.username}`}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--accent-soft)] text-[var(--accent)] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer mr-1"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--accent-soft)] border border-[var(--accent)]/25 text-[var(--accent)] hover:brightness-110 transition-all whitespace-nowrap shrink-0 cursor-pointer mr-1"
             >
               <ArrowRightLeft size={13} />
               Reply as @{display.peer.username}
@@ -385,7 +385,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
       {/* Optional in-chat search bar */}
       {searchOpen && (
-        <div className="px-4 py-2 bg-[var(--bg-header)] border-b border-[var(--border-line)] flex items-center gap-2 shrink-0">
+        <div className="px-4 py-2 glass-header flex items-center gap-2 shrink-0 z-10">
           <Search size={15} className="text-[var(--text-muted)] shrink-0" />
           <input
             type="text"
@@ -414,7 +414,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
       {/* Pinned message strip */}
       {pinnedMsg && (
-        <div className="px-4 py-2 bg-[var(--bg-header)]/95 border-b border-[var(--border-line)] flex items-center justify-between gap-3 shrink-0">
+        <div className="px-4 py-2 glass-header flex items-center justify-between gap-3 shrink-0 z-10">
           <button
             type="button"
             onClick={() => jumpToMsg(pinnedMsg.id)}
@@ -451,7 +451,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       >
         {visibleMessages.length === 0 ? (
           <div className="h-full flex items-center justify-center">
-            <div className="px-5 py-3 rounded-2xl bg-[var(--bg-sidebar)]/85 text-xs text-[var(--text-muted)] text-center">
+            <div className="px-5 py-3.5 rounded-2xl glass-card text-xs text-[var(--text-muted)] text-center">
               {searchTerm
                 ? 'No messages match your search.'
                 : 'No messages yet. Say hello to start this conversation!'}
@@ -482,7 +482,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               <React.Fragment key={m.id}>
                 {showDate && (
                   <div className="flex justify-center my-3">
-                    <span className="px-3 py-1 rounded-full bg-[var(--bg-sidebar)]/85 text-[11px] font-medium text-[var(--text-muted)]">
+                    <span className="px-3.5 py-1 rounded-full bg-[var(--bg-header)]/85 backdrop-blur-md border border-[var(--border-line)] shadow-sm text-[11px] font-medium text-[var(--text-muted)]">
                       {formatDateLabel(m.createdAt)}
                     </span>
                   </div>
@@ -521,7 +521,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                       onClick={(e) => e.stopPropagation()}
                       className={`absolute -top-9 ${
                         isOut ? 'right-0' : 'left-0'
-                      } z-20 flex items-center gap-0.5 px-1.5 py-1 rounded-xl bg-[var(--bg-sidebar)] border border-[var(--border-line)] shadow-lg transition-opacity duration-150 ${
+                      } z-20 flex items-center gap-0.5 px-1.5 py-1 rounded-xl glass-card transition-opacity duration-150 ${
                         isActionsOpen
                           ? 'opacity-100 pointer-events-auto'
                           : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto'
@@ -736,7 +736,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       </div>
 
       {/* Composer */}
-      <footer className="bg-[var(--bg-header)] border-t border-[var(--border-line)] shrink-0 relative">
+      <footer className="glass-header border-t border-[var(--border-line)] shrink-0 relative">
         {/* Reply / Edit banner */}
         {(replyTo || editingMsg || pendingAttachment) && (
           <div className="px-4 py-2 border-b border-[var(--border-line)] flex items-center justify-between gap-3 bg-[var(--bg-surface)]">
@@ -781,7 +781,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
         {showEmoji && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="absolute bottom-[68px] left-3 z-30 w-[290px] p-2.5 rounded-2xl bg-[var(--bg-sidebar)] border border-[var(--border-line)] shadow-xl grid grid-cols-8 gap-1"
+            className="absolute bottom-[68px] left-3 z-30 w-[290px] p-2.5 rounded-2xl glass-card grid grid-cols-8 gap-1"
           >
             {emojiList.map((em) => (
               <button
@@ -842,7 +842,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               onChange={(e) => onChangeDraft(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={`Message as ${activeAccount.name}...`}
-              className="flex-1 resize-none max-h-[130px] px-3.5 py-2.5 rounded-2xl bg-[var(--bg-input)] text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] leading-snug"
+              className="flex-1 resize-none max-h-[130px] px-3.5 py-2.5 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-line)] text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/25 leading-snug transition-all"
             />
 
             <button
@@ -850,7 +850,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               onClick={handleSubmit}
               disabled={!draft.trim() && !pendingAttachment}
               aria-label={editingMsg ? 'Save edit' : 'Send message'}
-              className="w-10 h-10 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 disabled:cursor-not-allowed text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+              className="w-10 h-10 rounded-full sheen-btn disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center shrink-0 cursor-pointer"
             >
               {editingMsg ? <Check size={19} /> : <Send size={18} />}
             </button>
