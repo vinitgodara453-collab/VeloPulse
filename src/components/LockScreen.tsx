@@ -14,6 +14,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ userName, onVerify, onSi
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const submitPin = async (value: string) => {
     if (value.length < 4 || checking) return;
@@ -133,14 +134,33 @@ export const LockScreen: React.FC<LockScreenProps> = ({ userName, onVerify, onSi
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-red-400 transition-colors pt-1 cursor-pointer"
-        >
-          <LogOut size={13} />
-          Forgot passcode? Sign out
-        </button>
+        {confirmReset ? (
+          <div className="flex items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="px-3 py-1.5 rounded-xl bg-red-500/15 border border-red-500/35 text-xs font-semibold text-red-400 hover:bg-red-500/25 cursor-pointer"
+            >
+              Confirm reset lock
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmReset(false)}
+              className="px-3 py-1.5 rounded-xl border border-[var(--border-line)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmReset(true)}
+            className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-red-400 transition-colors pt-1 cursor-pointer"
+          >
+            <LogOut size={13} />
+            Forgot passcode? Reset lock
+          </button>
+        )}
       </div>
     </div>
   );

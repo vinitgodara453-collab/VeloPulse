@@ -5,7 +5,6 @@ import {
   Crown,
   KeyRound,
   Lock,
-  LogOut,
   MessageSquare,
   MoreVertical,
   Newspaper,
@@ -29,7 +28,6 @@ interface SettingsHubProps {
   maxAccounts: number;
   isPlus: boolean;
   passcodeEnabled: boolean;
-  verifiedEmail: string;
   chats: Chat[];
   messages: Message[];
   totalUnread: number;
@@ -43,7 +41,6 @@ interface SettingsHubProps {
   onOpenStorage: () => void;
   onOpenPlus: () => void;
   onLockNow: () => void;
-  onSignOut: () => void;
   onGoChats: () => void;
   onGoNews: () => void;
   onGoProfile: () => void;
@@ -56,7 +53,6 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
   maxAccounts,
   isPlus,
   passcodeEnabled,
-  verifiedEmail,
   chats,
   messages,
   totalUnread,
@@ -70,7 +66,6 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
   onOpenStorage,
   onOpenPlus,
   onLockNow,
-  onSignOut,
   onGoChats,
   onGoNews,
   onGoProfile,
@@ -237,11 +232,11 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
                 )}
                 <button
                   type="button"
-                  onClick={onSignOut}
-                  className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-red-400 hover:bg-red-500/10 flex items-center gap-2 cursor-pointer"
+                  onClick={onOpenSecurity}
+                  className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-emerald-400 hover:bg-emerald-500/10 flex items-center gap-2 cursor-pointer"
                 >
-                  <LogOut size={13} />
-                  Sign Out Safely
+                  <ShieldCheck size={13} />
+                  Privacy &amp; App Lock
                 </button>
               </div>
             )}
@@ -374,7 +369,7 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
             <div className="px-5 py-2.5 bg-white/[0.02] border-t border-white/[0.05] flex items-center gap-2 text-[11px] text-emerald-400/90">
               <ShieldCheck size={14} className="shrink-0" />
               <span className="truncate">
-                Only you have access · Locked to {verifiedEmail}
+                Only you have access · Private on this device
               </span>
             </div>
           </div>
