@@ -1,0 +1,6 @@
+{
+  "name": "PulseChat 20",
+  "description": "A Telegram-style multi-account messaging workspace supporting up to 20 simultaneous accounts with instant switching, groups, channels, Saved Messages, drafts, reactions, and local backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
