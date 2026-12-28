@@ -368,7 +368,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         onClick={onOpenNewChat}
         aria-label="New chat, group, or channel"
         title="New Chat / Group / Channel"
-        className="absolute bottom-4 right-4 w-12 h-12 rounded-full sheen-btn flex items-center justify-center hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+        className="absolute bottom-22 md:bottom-4 right-4 w-12 h-12 rounded-full sheen-btn flex items-center justify-center hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--accent)] cursor-pointer"
       >
         <Edit3 size={19} />
       </button>

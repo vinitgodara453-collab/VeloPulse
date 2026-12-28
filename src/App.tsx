@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import type { User } from 'firebase/auth';
-import { X } from 'lucide-react';
+import { MessageSquare, Newspaper, Settings, X } from 'lucide-react';
 import type {
   Account,
   AppSettings,
@@ -45,16 +45,19 @@ import {
   getChatMessages,
   getMaxAccounts,
   getMaxAttachmentBytes,
+  getUnreadCountForAccount,
   isPlusActive,
   uid,
 } from './store';
 import { AccountRail } from './components/AccountRail';
+import { Avatar } from './components/Avatar';
 import { ChatSidebar } from './components/ChatSidebar';
 import { ChatArea } from './components/ChatArea';
 import { InfoDrawer } from './components/InfoDrawer';
 import { AuthGate } from './components/AuthGate';
 import { LockScreen } from './components/LockScreen';
 import { SecurityModal } from './components/SecurityModal';
+import { SettingsHub } from './components/SettingsHub';
 import {
   AccountFormModal,
   AccountManagerModal,
@@ -83,6 +86,7 @@ export default function App() {
   const [showManager, setShowManager] = useState(false);
   const [showNewChat, setShowNewChat] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showSettingsHub, setShowSettingsHub] = useState(false);
   const [showSecurity, setShowSecurity] = useState(false);
   const [showPlus, setShowPlus] = useState(false);
   const [accountModal, setAccountModal] = useState<{ open: boolean; editing?: Account }>({
@@ -863,6 +867,32 @@ export default function App() {
     ? state.drafts[draftKey(activeAccount.id, activeChat.id)] || ''
     : '';
 
+  const totalUnread = state.accounts.reduce(
+    (sum, acc) => sum + getUnreadCountForAccount(state.chats, state.messages, acc.id),
+    0,
+  );
+
+  const handleUpdateAvatar = (accountId: string, dataUrl: string) => {
+    setState((prev) => ({
+      ...prev,
+      accounts: prev.accounts.map((a) =>
+        a.id === accountId ? { ...a, avatarDataUrl: dataUrl } : a,
+      ),
+    }));
+  };
+
+  const handleGoNews = () => {
+    setShowSettingsHub(false);
+    const channel = state.chats.find(
+      (c) => c.type === 'channel' && c.memberIds.includes(activeAccount.id),
+    );
+    if (channel) {
+      handleSelectChat(channel.id);
+    } else {
+      setShowNewChat(true);
+    }
+  };
+
   if (!authReady || workspaceLoading) {
     return (
       <div className="h-full w-full flex flex-col items-center justify-center chat-wallpaper-aurora p-6 text-center">
@@ -894,9 +924,9 @@ export default function App() {
   }
 
   return (
-    <div className="h-full w-full flex flex-col md:flex-row overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-main)]">
+    <div className="relative h-full w-full flex flex-col md:flex-row overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-main)]">
       {/* 1. Left 20-Account Switcher Rail */}
-      <div className={mobileShowChat ? 'hidden md:flex md:h-full' : 'flex md:h-full shrink-0'}>
+      <div className={mobileShowChat || showSettingsHub ? 'hidden md:flex md:h-full' : 'flex md:h-full shrink-0'}>
         <AccountRail
           accounts={state.accounts}
           maxAccounts={maxAccounts}
@@ -905,45 +935,135 @@ export default function App() {
           activeAccountId={activeAccount.id}
           chats={state.chats}
           messages={state.messages}
-          onSelectAccount={handleSelectAccount}
+          onSelectAccount={(id) => {
+            handleSelectAccount(id);
+            setShowSettingsHub(false);
+          }}
           onAddAccount={() => setAccountModal({ open: true })}
           onOpenManager={() => setShowManager(true)}
           onOpenPlus={() => setShowPlus(true)}
           onOpenSecurity={() => setShowSecurity(true)}
           onLockNow={() => setIsLocked(true)}
-          onOpenSettings={() => setShowSettings(true)}
+          onOpenSettings={() => setShowSettingsHub((v) => !v)}
         />
       </div>
 
-      {/* 2. Chat List & Folders Sidebar */}
-      <div
-        className={`${
-          mobileShowChat ? 'hidden md:flex' : 'flex'
-        } flex-1 md:flex-none min-h-0 h-full`}
-      >
-        <ChatSidebar
-          activeAccount={activeAccount}
+      {showSettingsHub ? (
+        <SettingsHub
           accounts={state.accounts}
+          activeAccount={activeAccount}
+          maxAccounts={maxAccounts}
+          isPlus={isPlus}
+          passcodeEnabled={securityProfile.passcodeEnabled}
+          verifiedEmail={securityProfile.email}
           chats={state.chats}
           messages={state.messages}
-          activeChatId={activeChat?.id || null}
-          drafts={state.drafts}
-          isPlus={isPlus}
-          badgeIcon={state.premium?.badgeIcon}
-          onSelectChat={handleSelectChat}
-          onOpenMenu={() => setShowManager(true)}
-          onOpenNewChat={() => setShowNewChat(true)}
+          totalUnread={totalUnread}
+          onSelectAccount={handleSelectAccount}
+          onAddAccount={() => setAccountModal({ open: true })}
+          onEditAccount={(acc) => setAccountModal({ open: true, editing: acc })}
+          onUpdateAvatar={handleUpdateAvatar}
           onOpenManager={() => setShowManager(true)}
+          onOpenChatSettings={() => setShowSettings(true)}
+          onOpenSecurity={() => setShowSecurity(true)}
+          onOpenStorage={() => setShowSettings(true)}
           onOpenPlus={() => setShowPlus(true)}
+          onLockNow={() => setIsLocked(true)}
+          onSignOut={() => void handleSignOut()}
+          onGoChats={() => {
+            setShowSettingsHub(false);
+            setMobileShowChat(false);
+          }}
+          onGoNews={handleGoNews}
+          onGoProfile={() => setAccountModal({ open: true, editing: activeAccount })}
+          onNotify={notify}
         />
-      </div>
+      ) : (
+        <>
+          {/* 2. Chat List & Folders Sidebar */}
+          <div
+            className={`${
+              mobileShowChat ? 'hidden md:flex' : 'flex'
+            } flex-1 md:flex-none min-h-0 h-full`}
+          >
+            <ChatSidebar
+              activeAccount={activeAccount}
+              accounts={state.accounts}
+              chats={state.chats}
+              messages={state.messages}
+              activeChatId={activeChat?.id || null}
+              drafts={state.drafts}
+              isPlus={isPlus}
+              badgeIcon={state.premium?.badgeIcon}
+              onSelectChat={handleSelectChat}
+              onOpenMenu={() => setShowSettingsHub(true)}
+              onOpenNewChat={() => setShowNewChat(true)}
+              onOpenManager={() => setShowManager(true)}
+              onOpenPlus={() => setShowPlus(true)}
+            />
+          </div>
 
-      {/* 3. Main Chat Area */}
-      <div
-        className={`${
-          mobileShowChat ? 'flex' : 'hidden md:flex'
-        } flex-1 min-w-0 min-h-0 h-full`}
-      >
+          {/* Floating Mobile Bottom Navigation Bar */}
+          {!mobileShowChat && (
+            <nav
+              aria-label="Mobile navigation"
+              className="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-28px)] max-w-[440px] h-[64px] rounded-full bg-[#15202e]/92 border border-white/[0.09] backdrop-blur-xl shadow-[0_14px_38px_rgba(0,0,0,0.5)] px-2 grid grid-cols-4 items-center gap-1 z-30"
+            >
+              <button
+                type="button"
+                onClick={handleGoNews}
+                className="h-[52px] rounded-full flex flex-col items-center justify-center gap-0.5 text-slate-300 hover:bg-white/[0.06] cursor-pointer"
+              >
+                <Newspaper size={20} />
+                <span className="text-[11px] font-medium leading-none">News</span>
+              </button>
+              <button
+                type="button"
+                aria-current="page"
+                className="relative h-[52px] rounded-full flex flex-col items-center justify-center gap-0.5 bg-[#1b9df0]/18 text-[#5bb7f7] cursor-pointer"
+              >
+                <span className="relative">
+                  <MessageSquare size={20} />
+                  {totalUnread > 0 && (
+                    <span className="font-mono-num absolute -top-2 -right-3.5 min-w-[18px] h-[16px] px-1 rounded-full bg-[#1b9df0] text-white text-[10px] font-bold flex items-center justify-center">
+                      {totalUnread > 99 ? '99+' : totalUnread}
+                    </span>
+                  )}
+                </span>
+                <span className="text-[11px] font-semibold leading-none">Chats</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSettingsHub(true)}
+                className="h-[52px] rounded-full flex flex-col items-center justify-center gap-0.5 text-slate-300 hover:bg-white/[0.06] cursor-pointer"
+              >
+                <Settings size={20} />
+                <span className="text-[11px] font-medium leading-none">Settings</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAccountModal({ open: true, editing: activeAccount })}
+                className="h-[52px] rounded-full flex flex-col items-center justify-center gap-0.5 text-slate-300 hover:bg-white/[0.06] cursor-pointer"
+              >
+                <span className="w-6 h-6 rounded-full overflow-hidden ring-1 ring-white/20">
+                  <Avatar
+                    name={activeAccount.name}
+                    color={activeAccount.color}
+                    dataUrl={activeAccount.avatarDataUrl}
+                    className="!w-full !h-full !text-[10px]"
+                  />
+                </span>
+                <span className="text-[11px] font-medium leading-none">Profile</span>
+              </button>
+            </nav>
+          )}
+
+          {/* 3. Main Chat Area */}
+          <div
+            className={`${
+              mobileShowChat ? 'flex' : 'hidden md:flex'
+            } flex-1 min-w-0 min-h-0 h-full`}
+          >
         <ChatArea
           chat={activeChat}
           activeAccount={activeAccount}
@@ -1000,6 +1120,8 @@ export default function App() {
           </div>
         )}
       </div>
+        </>
+      )}
 
       {/* Modals */}
       {accountModal.open && (
